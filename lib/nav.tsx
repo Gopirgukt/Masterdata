@@ -135,4 +135,14 @@ export const NAV_ITEMS = [
       </Icon>
     ),
   },
+  {
+    href: "/dashboard/kpi",
+    label: "Monthly KPIs",
+    icon: (
+      <Icon>
+        <path d="M3 17.5h14" />
+        <path d="M5.5 14v-4M10 14V6M14.5 14V9" />
+      </Icon>
+    ),
+  },
 ];

@@ -5,6 +5,7 @@ import { NAV_ITEMS } from "@/lib/nav";
 import { LastSynced } from "@/components/LastSynced";
 import { SyncNowButton } from "@/components/SyncNowButton";
 import { useLastSync } from "@/lib/useLastSync";
+import { UserMenu } from "@/components/UserMenu";
 
 export function TopHeader({ onOpenNav }: { onOpenNav: () => void }) {
   const pathname = usePathname();
@@ -32,6 +33,7 @@ export function TopHeader({ onOpenNav }: { onOpenNav: () => void }) {
           <LastSynced info={info} loading={loading} />
         </span>
         <SyncNowButton lastFinishedAt={info?.finishedAt ?? null} refetch={refetch} />
+        <UserMenu />
       </div>
     </header>
   );

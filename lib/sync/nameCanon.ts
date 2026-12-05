@@ -19,6 +19,10 @@ const NAME_ALIASES: Record<string, string> = {
   "Gopichand Medisetti": "Gopichand",
   "Gopi Chand Medisetti": "Gopichand",
   "Gopi Medisetti": "Gopichand",
+  // Spellings seen in the sheets and the November hires list (2026-12-05).
+  Sailesh: "Sailesh",
+  Saliesh: "Sailesh",
+  Pragati: "Pragathi",
   "Sai ram": "Sairam",
   "Sai Ram": "Sairam",
   sairam: "Sairam",
