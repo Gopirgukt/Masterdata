@@ -47,14 +47,19 @@ async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T)
   return results;
 }
 
-/** Matches an incoming sheet row to an existing candidate row: by phone if present, else by name. */
+/** Matches an incoming sheet row to an existing candidate row: by phone if present, else by name.
+ * A row whose mobile number was filled in after it was first synced matches
+ * its earlier, number-less record by name (the update then stores the
+ * number) — confirmed 2026-10-15 (Oolka's Ishkabir Kumar): matching by phone
+ * only had created a second candidate, leaving a stale copy behind and the
+ * company one candidate over its sheet. */
 function findExisting<T extends { name: string | null; phone: string | null }>(
   existing: T[],
   name: string,
   phone: string | null,
 ): T | undefined {
   if (phone) {
-    return existing.find((e) => e.phone === phone);
+    return existing.find((e) => e.phone === phone) ?? existing.find((e) => e.name === name && !e.phone);
   }
   return existing.find((e) => e.name === name && !e.phone);
 }
@@ -221,6 +226,9 @@ export async function syncCompany(company: Company): Promise<CompanySyncResult> 
       match.source_row_hash = rowHash;
       match.shared_to_company = sharedCombined;
       match.shared_in_internal_sheet = sharedInInternal;
+      // A number-less record that just got its number isn't up for grabs by
+      // another number-less row with the same name later in this run.
+      match.phone = mapped.phone ?? match.phone;
       result.updated++;
     }
   }
@@ -299,7 +307,11 @@ export async function syncAllCompanies(): Promise<CompanySyncResult[]> {
   const toSync: { company: Company; index: number }[] = [];
   for (let i = 0; i < companyList.length; i++) {
     const company = companyList[i];
-    if (company.sheet_id && !activeFlags[i]) {
+    // A quiet sheet is skipped only if its last sync worked. One that failed
+    // (renamed tab, quota, access) is retried every run — confirmed
+    // 2026-12-05: skipping those left companies stuck on an old error, their
+    // fixed tab names never read, for weeks (CodeKarma, True ID, ACG, …).
+    if (company.sheet_id && !activeFlags[i] && company.sync_status !== "error") {
       results[i] = {
         company: company.name,
         inserted: 0,

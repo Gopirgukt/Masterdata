@@ -201,6 +201,19 @@ export function parseSheetDate(raw: string): string | null {
     }
   }
 
+  // "DD-MM-YY" / "DD/MM/YY" — two-digit year, read as 20YY. Confirmed
+  // 2026-12-05 (Clearwater's "Fullstack Engineer" tab: "02-12-26" = 2 Dec
+  // 2026): without this every such interview had no date, so a month's
+  // interviews showed as 0.
+  const dayMonthShortYear = trimmed.match(/^(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{2})$/);
+  if (dayMonthShortYear) {
+    const day = parseInt(dayMonthShortYear[1], 10);
+    const month = parseInt(dayMonthShortYear[2], 10);
+    if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
+      return `20${dayMonthShortYear[3]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+  }
+
   // A string with no 4-digit year at all ("Feb 27th", "30th June") must not
   // reach native parsing below — confirmed in the wild that JS's Date quietly
   // defaults a missing year to 2001 instead of failing, which would silently
