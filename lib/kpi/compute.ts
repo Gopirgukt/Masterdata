@@ -253,6 +253,8 @@ export type KpiResult = {
   psm: ScopeResult;
   psmBreakdown: { member: string; companies: number }[];
   options: { companies: { id: string; name: string }[]; members: string[]; positions: { key: string; label: string }[] };
+  // Profiles shared with companies this month, batch by batch (company + share date).
+  shareBatches: { company: string; date: string; total: number; psm: number; people: string[] }[];
   quality: {
     hireChecks: HireCheck[]; // every hire in the month, with its sheet check
     // "Hired" in a sheet but missing from the Hires list (any month) — no date to count them by.
@@ -386,7 +388,7 @@ export function computeKpis(input: {
   const scope = (
     pick: (companyId: string, contributors: Set<string>) => boolean,
     prevPick: (companyId: string, contributors: Set<string>) => boolean,
-    countShare: (sharer: string | null) => boolean,
+    countShare: (involved: string[]) => boolean,
   ): ScopeResult => {
     const inScope = new Set<string>();
     for (const [id, who] of active) if (pick(id, who)) inScope.add(id);
@@ -457,21 +459,16 @@ export function computeKpis(input: {
     const byCategory = { fulfilled: 0, closed_no_hire: 0, in_progress: 0, hold: 0, open: 0 } as Record<PositionCategory, number>;
     for (const r of rows) byCategory[r.category]++;
 
-    // KPI 4 (confirmed with the user 2026-12-05): profiles considered = the
-    // profiles shared with the company that month. PSM = those Gopichand or
-    // Hari Priya interviewed — they do the sharing.
-    const ident = (c: KCandidate) => `${c.company_id}|${phoneKey(c.phone) || (c.name ?? "").trim().toLowerCase()}`;
+    // KPI 4 (confirmed with the user 2026-12-05): profiles considered = only
+    // the profiles shared with the company that month (sent in a Company
+    // Sheet batch, by its share date). PSM = those Gopichand or Hari Priya
+    // were involved in (did the call or the interview).
     const considered = new Set<string>();
-    for (const c of candidates) {
-      if (!c.shared_to_company && !c.shared_on) continue; // in a Company Sheet batch = shared
-      // The share date (Company Sheet batch, or the day the sync saw the
-      // share); else the interview date, since profiles go out after it.
-      const when = c.shared_on ?? c.tech_screening_date ?? c.call_date ?? c.sourced_date;
-      if (!inMonth(when, month)) continue;
-      const sharer = personName(c.tech_screening_taken_by);
-      if (!countShare(sharer)) continue;
+    for (const c of sharedThisMonth) {
+      const who = involved(c);
+      if (!countShare(who)) continue;
       if (filters.company && c.company_id !== filters.company) continue;
-      if (filters.member && sharer !== filters.member) continue;
+      if (filters.member && !who.includes(filters.member)) continue;
       considered.add(ident(c));
     }
 
@@ -513,6 +510,35 @@ export function computeKpis(input: {
     };
   };
 
+  // Profiles shared with the company this month — one per candidate per company.
+  const ident = (c: KCandidate) => `${c.company_id}|${phoneKey(c.phone) || (c.name ?? "").trim().toLowerCase()}`;
+  const involved = (c: KCandidate) =>
+    [personName(c.call_done_by), personName(c.tech_screening_taken_by)].filter((p): p is string => !!p);
+  const seenShare = new Set<string>();
+  const sharedThisMonth = candidates.filter((c) => {
+    if (!inMonth(c.shared_on ?? null, month)) return false;
+    const k = ident(c);
+    if (seenShare.has(k)) return false;
+    seenShare.add(k);
+    return true;
+  });
+  // Batches: a company's profiles shared on the same day.
+  const batchMap = new Map<string, { company: string; date: string; total: number; psm: number; people: Set<string> }>();
+  for (const c of sharedThisMonth) {
+    if (filters.company && c.company_id !== filters.company) continue;
+    const name = companyById.get(c.company_id)?.name ?? "?";
+    const key = `${name}|${c.shared_on}`;
+    const b = batchMap.get(key) ?? { company: name, date: c.shared_on!, total: 0, psm: 0, people: new Set<string>() };
+    const who = involved(c);
+    b.total++;
+    if (who.some((p) => PSM_MEMBERS.includes(p))) b.psm++;
+    for (const p of who) b.people.add(p);
+    batchMap.set(key, b);
+  }
+  const shareBatches = [...batchMap.values()]
+    .map((b) => ({ company: b.company, date: b.date, total: b.total, psm: b.psm, people: [...b.people].sort() }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.company.localeCompare(b.company));
+
   const filterPick = (id: string, who: Set<string>) =>
     (!filters.company || filters.company === id) && (!filters.member || who.has(filters.member));
   const isPsm = (who: Set<string>) => PSM_MEMBERS.some((m) => who.has(m));
@@ -520,7 +546,7 @@ export function computeKpis(input: {
   const psm = scope(
     (id, who) => isPsm(who) && filterPick(id, who),
     (id, who) => isPsm(who) && filterPick(id, who),
-    (sharer) => !!sharer && PSM_MEMBERS.includes(sharer),
+    (who) => who.some((p) => PSM_MEMBERS.includes(p)),
   );
 
   const members = new Set<string>();
@@ -558,6 +584,7 @@ export function computeKpis(input: {
         .map((r) => ({ key: r.key, label: `${r.company!.name} — ${r.jd.jd_no ?? ""} ${r.jd.role ?? ""}`.trim() }))
         .sort((a, b) => a.label.localeCompare(b.label)),
     },
+    shareBatches,
     quality: {
       hireChecks: allChecks.filter((hc) => hc.hire.hire_month === month),
       sheetHiredNotListed,

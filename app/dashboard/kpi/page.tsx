@@ -208,7 +208,7 @@ function ScopeView({
     {
       label: "Profiles considered",
       n: f.considered,
-      hint: "shared with the company this month",
+      hint: "sent to the company this month (Company Sheet batches)",
     },
     { label: "Hired", n: f.hired, hint: "from the Hires list" },
   ];
@@ -495,7 +495,7 @@ function ScopeView({
 
       <Section
         title="KPI 4 · Profile funnel"
-        hint="Profiles shared with the company, one per candidate per company. PSM: profiles Gopichand or Hari Priya interviewed and shared."
+        hint="Only profiles sent to the company this month, in Company Sheet batches. PSM: the ones Gopichand or Hari Priya called or interviewed."
       >
         <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
           {stages.map((st, i) => (
@@ -527,7 +527,78 @@ function ScopeView({
             Hired as a percentage of the profiles considered.
           </p>
         </div>
+        <ShareBatches batches={result.shareBatches} month={result.month} />
       </Section>
+    </div>
+  );
+}
+
+/** The month's shares, batch by batch: total sent, with and without PSM. */
+function ShareBatches({
+  batches,
+  month,
+}: {
+  batches: KpiResult["shareBatches"];
+  month: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const total = batches.reduce((n, b) => n + b.total, 0);
+  const psm = batches.reduce((n, b) => n + b.psm, 0);
+  return (
+    <div className="rounded-lg border border-line bg-surface text-sm">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3">
+        <span>
+          <b className="text-ink">{total}</b>{" "}
+          <span className="text-ink-secondary">
+            profiles shared in {monthLabel(month)} ({batches.length} batches)
+          </span>
+        </span>
+        <span>
+          <b className="text-ink">{psm}</b>{" "}
+          <span className="text-ink-secondary">with PSM involved</span>
+        </span>
+        <span>
+          <b className="text-ink">{total - psm}</b>{" "}
+          <span className="text-ink-secondary">without PSM</span>
+        </span>
+        {batches.length > 0 && (
+          <button
+            onClick={() => setOpen((v) => !v)}
+            className="ml-auto text-xs font-medium text-accent hover:underline"
+          >
+            {open ? "Hide batches" : "Show batches"}
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="max-h-[24rem] overflow-auto border-t border-line">
+          <table className="w-full">
+            <thead className="sticky top-0 bg-surface-hover">
+              <tr>
+                {["Shared on", "Company", "Profiles", "PSM involved", "Without PSM", "Called / interviewed by"].map((h) => (
+                  <th key={h} className={th}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {batches.map((b) => (
+                <tr key={`${b.company}|${b.date}`} className="border-t border-line">
+                  <td className={td}>
+                    {new Date(`${b.date}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                  </td>
+                  <td className={`${td} font-medium text-ink`}>{b.company}</td>
+                  <td className={td}>{b.total}</td>
+                  <td className={td}>{b.psm}</td>
+                  <td className={td}>{b.total - b.psm}</td>
+                  <td className={`${td} text-ink-secondary`}>{b.people.join(", ") || "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -1104,14 +1175,13 @@ export default function KpiPage() {
               </p>
               <p>
                 <b className="text-ink">Profiles considered (KPI 4):</b> only
-                profiles shared with the company (&quot;Shared with the
-                company&quot; = Yes, or listed in the Company Sheet), one per
-                candidate per company, in the month it was shared. The share date
-                is the day the sync first saw it shared; for earlier profiles,
-                the date of its Company Sheet batch (batches are separated by a
-                blank row and dated by their latest tech interview). Without
-                either, the tech interview date. PSM = the ones Gopichand or
-                Hari Priya interviewed.
+                profiles sent to the company, one per candidate per company, in
+                the month they were sent. The share date is the day the sync
+                first saw the profile shared; for earlier profiles, the date of
+                its Company Sheet batch (batches are separated by a blank row
+                and dated by their latest tech interview). Profiles with no
+                share date aren&apos;t counted. PSM = the ones Gopichand or
+                Hari Priya called or interviewed.
               </p>
               {r.quality.sheetHiredNotListed.length > 0 && (
                 <p className="text-warning">
