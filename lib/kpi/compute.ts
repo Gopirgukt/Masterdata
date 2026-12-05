@@ -36,6 +36,7 @@ export type KCandidate = {
   shared_to_company: boolean | null;
   hired_status: string | null;
   hired_marked_at: string | null; // when a sheet first showed "Hired" (migration 023 trigger)
+  shared_on?: string | null; // when it was shared with the company (migration 024)
   job_role: string | null;
 };
 export type KCompany = { id: string; name: string };
@@ -147,8 +148,6 @@ function roleSimilarity(a: string | null, b: string | null): number {
   return common / Math.min(A.size, B.size);
 }
 
-const isSelected = (s: string | null) => /select/i.test(s ?? "");
-const isNoShow = (s: string | null) => /no\s*show|not attended/i.test(s ?? "");
 
 // ---------- Hire checks (the "sheet not updated" remarks) ----------
 
@@ -235,6 +234,7 @@ export type PositionRow = {
 };
 
 export type ScopeResult = {
+  fill: { filled: number; openings: number; positions: { company: string; jdNo: string | null; role: string | null; openings: number; hires: number }[]; unmatchedHires: number };
   companies: { id: string; name: string; contributors: string[]; hires: number }[];
   placements: (HireCheck & { jdKey: string | null })[];
   positions: {
@@ -244,7 +244,7 @@ export type ScopeResult = {
     total: number;
     byCategory: Record<PositionCategory, number>;
   };
-  funnel: { considered: number; screened: number; interviewed: number; selected: number; shared: number; hired: number };
+  funnel: { considered: number; hired: number };
 };
 
 export type KpiResult = {
@@ -262,6 +262,11 @@ export type KpiResult = {
   };
 };
 
+/** Test/demo companies, never counted (confirmed with the user 2026-12-05). */
+export function isTestCompany(name: string): boolean {
+  return /^(xyz|zz(\s.*)?|.*\btest co)$/i.test(name.trim());
+}
+
 export function computeKpis(input: {
   month: string;
   candidates: KCandidate[];
@@ -272,7 +277,11 @@ export function computeKpis(input: {
   closures?: KClosure[];
   filters?: Filters;
 }): KpiResult {
-  const { month, candidates, companies, jds, hires } = input;
+  const { month, jds, hires } = input;
+  // Test companies (Xyz, ZZ …, Stage Test Co) aren't real work — left out everywhere.
+  const companies = input.companies.filter((c) => !isTestCompany(c.name));
+  const realIds = new Set(companies.map((c) => c.id));
+  const candidates = input.candidates.filter((c) => realIds.has(c.company_id));
   const history = input.history.map((h) => ({ ...h, position_key: positionKey(h.company_name, h.jd_no, h.role) }));
   const manualClosure = new Map((input.closures ?? []).map((c) => [c.position_key, c]));
   const filters = input.filters ?? {};
@@ -282,18 +291,17 @@ export function computeKpis(input: {
   const resolve = companyResolver(companies);
   const allChecks = checkHires(hires, candidates, companies);
 
-  // Contributors per company, for a month: who called / interviewed (or is on a hire).
+  // Companies worked on in a month = companies where interviews were taken
+  // that month (confirmed with the user 2026-12-05), plus the companies of the
+  // month's hires — with who took the interviews (or is on a hire).
   const contributorsFor = (m: string) => {
     const active = new Map<string, Set<string>>();
     const touch = (companyId: string, person: string | null) => {
       if (!active.has(companyId)) active.set(companyId, new Set());
       if (person) active.get(companyId)!.add(person);
     };
-    for (const c of candidates) {
-      if (inMonth(c.sourced_date, m)) touch(c.company_id, null);
-      if (inMonth(c.call_date, m)) touch(c.company_id, canonicalizeName(c.call_done_by));
-      if (inMonth(c.tech_screening_date, m)) touch(c.company_id, canonicalizeName(c.tech_screening_taken_by));
-    }
+    for (const c of candidates)
+      if (inMonth(c.tech_screening_date, m) && personName(c.tech_screening_taken_by)) touch(c.company_id, personName(c.tech_screening_taken_by));
     for (const hc of allChecks)
       if (hc.hire.hire_month === m && hc.company) {
         touch(hc.company.id, personName(hc.hire.recruiter));
@@ -325,7 +333,9 @@ export function computeKpis(input: {
   const hireJd = new Map<string, string | null>();
   const hiresByJd = new Map<string, HireCheck[]>();
   for (const hc of allChecks) {
-    const list = hc.company ? (jdsByCompany.get(hc.company.id) ?? []) : [];
+    // Only JDs already requested by the end of the hire's month.
+    const hireEnd = monthBounds(hc.hire.hire_month).end;
+    const list = (hc.company ? (jdsByCompany.get(hc.company.id) ?? []) : []).filter((r) => !r.jd.requested_date || r.jd.requested_date <= hireEnd);
     let best: (typeof list)[number] | null = list.length === 1 ? list[0] : null;
     if (!best && list.length > 1) {
       const scored = list.map((r) => ({ r, s: roleSimilarity(hc.hire.position, r.jd.role) })).sort((a, b) => b.s - a.s);
@@ -373,7 +383,11 @@ export function computeKpis(input: {
     return before.length ? before[before.length - 1].status : jd.status;
   };
 
-  const scope = (pick: (companyId: string, contributors: Set<string>) => boolean, prevPick: (companyId: string, contributors: Set<string>) => boolean): ScopeResult => {
+  const scope = (
+    pick: (companyId: string, contributors: Set<string>) => boolean,
+    prevPick: (companyId: string, contributors: Set<string>) => boolean,
+    countShare: (sharer: string | null) => boolean,
+  ): ScopeResult => {
     const inScope = new Set<string>();
     for (const [id, who] of active) if (pick(id, who)) inScope.add(id);
     const prevScope = new Set<string>();
@@ -443,28 +457,48 @@ export function computeKpis(input: {
     const byCategory = { fulfilled: 0, closed_no_hire: 0, in_progress: 0, hold: 0, open: 0 } as Record<PositionCategory, number>;
     for (const r of rows) byCategory[r.category]++;
 
-    // KPI 4: funnel — unique candidate per company process.
+    // KPI 4 (confirmed with the user 2026-12-05): profiles considered = the
+    // profiles shared with the company that month. PSM = those Gopichand or
+    // Hari Priya interviewed — they do the sharing.
     const ident = (c: KCandidate) => `${c.company_id}|${phoneKey(c.phone) || (c.name ?? "").trim().toLowerCase()}`;
     const considered = new Set<string>();
-    const screened = new Set<string>();
-    const interviewed = new Set<string>();
-    const selected = new Set<string>();
-    const shared = new Set<string>();
     for (const c of candidates) {
-      if (!inScope.has(c.company_id)) continue;
-      const id = ident(c);
-      const touched = inMonth(c.sourced_date, month) || inMonth(c.call_date, month) || inMonth(c.tech_screening_date, month);
-      if (!touched) continue;
-      considered.add(id);
-      if (inMonth(c.call_date, month) && /call done/i.test(c.call_status ?? "")) screened.add(id);
-      if (inMonth(c.tech_screening_date, month) && c.tech_status && !isNoShow(c.tech_status)) {
-        interviewed.add(id);
-        if (isSelected(c.tech_status)) selected.add(id);
-      }
-      if (c.shared_to_company) shared.add(id);
+      if (!c.shared_to_company && !c.shared_on) continue; // in a Company Sheet batch = shared
+      // The share date (Company Sheet batch, or the day the sync saw the
+      // share); else the interview date, since profiles go out after it.
+      const when = c.shared_on ?? c.tech_screening_date ?? c.call_date ?? c.sourced_date;
+      if (!inMonth(when, month)) continue;
+      const sharer = personName(c.tech_screening_taken_by);
+      if (!countShare(sharer)) continue;
+      if (filters.company && c.company_id !== filters.company) continue;
+      if (filters.member && sharer !== filters.member) continue;
+      considered.add(ident(c));
     }
 
+    // KPI 2 (the team's method, confirmed 2026-12-05): openings filled = the
+    // month's hires ÷ the openings of the positions they filled (each position
+    // once; a hire not matched to a Main-tab JD counts as 1 opening).
+    const fillJds = new Map<string, { company: string; jdNo: string | null; role: string | null; openings: number; hires: number }>();
+    let unmatchedHires = 0;
+    for (const p of placements) {
+      const row = p.jdKey ? jdRows.find((r) => r.key === p.jdKey) : null;
+      if (!row) {
+        unmatchedHires++;
+        continue;
+      }
+      const e = fillJds.get(row.key) ?? { company: row.company?.name ?? row.jd.company_name, jdNo: row.jd.jd_no, role: row.jd.role, openings: Math.max(1, row.jd.openings ?? 1), hires: 0 };
+      e.hires++;
+      fillJds.set(row.key, e);
+    }
+    const fill = {
+      filled: placements.length,
+      openings: [...fillJds.values()].reduce((n, e) => n + e.openings, 0) + unmatchedHires,
+      positions: [...fillJds.values()],
+      unmatchedHires,
+    };
+
     return {
+      fill,
       companies: [...inScope]
         .map((id) => ({
           id,
@@ -475,17 +509,18 @@ export function computeKpis(input: {
         .sort((a, b) => b.hires - a.hires || a.name.localeCompare(b.name)),
       placements,
       positions: { rows, unknownClosure, closedInMonth: byCategory.fulfilled, total: rows.length, byCategory },
-      funnel: { considered: considered.size, screened: screened.size, interviewed: interviewed.size, selected: selected.size, shared: shared.size, hired: placements.length },
+      funnel: { considered: considered.size, hired: placements.length },
     };
   };
 
   const filterPick = (id: string, who: Set<string>) =>
     (!filters.company || filters.company === id) && (!filters.member || who.has(filters.member));
   const isPsm = (who: Set<string>) => PSM_MEMBERS.some((m) => who.has(m));
-  const overall = scope(filterPick, (id, who) => filterPick(id, who));
+  const overall = scope(filterPick, (id, who) => filterPick(id, who), () => true);
   const psm = scope(
     (id, who) => isPsm(who) && filterPick(id, who),
     (id, who) => isPsm(who) && filterPick(id, who),
+    (sharer) => !!sharer && PSM_MEMBERS.includes(sharer),
   );
 
   const members = new Set<string>();

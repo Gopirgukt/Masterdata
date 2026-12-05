@@ -28,12 +28,11 @@ const NEEDS_MIGRATION = "A database step is pending: run migrations/022 and 023 
 
 async function loadData() {
   const supabase = createAdminClient();
-  const candidates = await fetchAllRows<KCandidate>((s, e) =>
-    supabase
-      .from("candidates")
-      .select("id, company_id, name, phone, sourced_date, call_date, call_done_by, call_status, tech_screening_date, tech_screening_taken_by, tech_status, shared_to_company, hired_status, hired_marked_at, job_role")
-      .range(s, e),
-  );
+  const cols = "id, company_id, name, phone, sourced_date, call_date, call_done_by, call_status, tech_screening_date, tech_screening_taken_by, tech_status, shared_to_company, hired_status, hired_marked_at, job_role";
+  // shared_on comes with migration 024; without it, fall back to the rest.
+  const probe = await supabase.from("candidates").select("shared_on").limit(1);
+  const select = probe.error ? cols : `${cols}, shared_on`;
+  const candidates = await fetchAllRows<KCandidate>((s, e) => supabase.from("candidates").select(select).range(s, e));
   const { data: companies } = await supabase.from("companies").select("id, name");
   const { data: jds } = await supabase.from("job_openings").select("company_name, jd_no, role, openings, requested_date, status");
   const hiresRes = await supabase.from("hires").select("*").order("created_at");

@@ -208,27 +208,7 @@ function ScopeView({
     {
       label: "Profiles considered",
       n: f.considered,
-      hint: "sourced, called or interviewed this month",
-    },
-    {
-      label: "Screening call done",
-      n: f.screened,
-      hint: "call status “Call Done” this month",
-    },
-    {
-      label: "Tech interview attended",
-      n: f.interviewed,
-      hint: "interview this month with an outcome (no-shows left out)",
-    },
-    {
-      label: "Selected by tech team",
-      n: f.selected,
-      hint: "Selected – P1/P2/P3",
-    },
-    {
-      label: "Shared with company",
-      n: f.shared,
-      hint: "of the profiles considered",
+      hint: "shared with the company this month",
     },
     { label: "Hired", n: f.hired, hint: "from the Hires list" },
   ];
@@ -245,14 +225,10 @@ function ScopeView({
         />
         <Card
           kpi="KPI 2"
-          title="Position closure rate"
-          value={pct(s.positions.closedInMonth, s.positions.total)}
-          sub={`${s.positions.closedInMonth} closed of ${s.positions.total} positions worked on`}
-          detail={
-            s.positions.unknownClosure.length
-              ? `${s.positions.unknownClosure.length} closed positions have no closure date — not counted`
-              : undefined
-          }
+          title="Openings filled"
+          value={pct(s.fill.filled, s.fill.openings)}
+          sub={`${s.fill.filled} hired of ${s.fill.openings} openings at the positions they filled`}
+          detail={`Positions fully closed: ${s.positions.closedInMonth} of ${s.positions.total}`}
         />
         <Card
           kpi="KPI 3"
@@ -324,7 +300,62 @@ function ScopeView({
       </Section>
 
       <Section
-        title="KPI 2 · Positions"
+        title="KPI 2 · Openings filled"
+        hint="The month's hires ÷ the openings (Main tab) of the positions they were hired into. A hire not matched to a JD counts as 1 opening."
+      >
+        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+          <table className="w-full">
+            <thead className="bg-surface-hover">
+              <tr>
+                {["Company", "JD", "Role", "Hired", "Openings"].map((h) => (
+                  <th key={h} className={th}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {s.fill.positions.map((p) => (
+                <tr key={`${p.company}|${p.jdNo}|${p.role}`} className="border-t border-line">
+                  <td className={`${td} font-medium text-ink`}>{p.company}</td>
+                  <td className={td}>{p.jdNo ?? "-"}</td>
+                  <td className={td}>{p.role ?? "-"}</td>
+                  <td className={td}>{p.hires}</td>
+                  <td className={td}>{p.openings}</td>
+                </tr>
+              ))}
+              {s.fill.unmatchedHires > 0 && (
+                <tr className="border-t border-line">
+                  <td className={`${td} text-ink-secondary`} colSpan={3}>
+                    Hires not matched to a JD (check the Position in the Hires list)
+                  </td>
+                  <td className={td}>{s.fill.unmatchedHires}</td>
+                  <td className={td}>{s.fill.unmatchedHires}</td>
+                </tr>
+              )}
+              {s.fill.filled === 0 && (
+                <tr>
+                  <td className={`${td} text-ink-muted`} colSpan={5}>
+                    No hires this month.
+                  </td>
+                </tr>
+              )}
+              {s.fill.filled > 0 && (
+                <tr className="border-t-2 border-line-strong font-medium text-ink">
+                  <td className={td} colSpan={3}>
+                    Total
+                  </td>
+                  <td className={td}>{s.fill.filled}</td>
+                  <td className={td}>{s.fill.openings}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section
+        title="Positions worked on"
         hint="Main-tab JDs of the companies worked on this month, plus JDs that closed this month after being worked on last month. Only filled positions count as closed."
       >
         <div className="flex flex-wrap gap-2">
@@ -464,7 +495,7 @@ function ScopeView({
 
       <Section
         title="KPI 4 · Profile funnel"
-        hint="Unique candidates per company process, each stage by its own date in the month."
+        hint="Profiles shared with the company, one per candidate per company. PSM: profiles Gopichand or Hari Priya interviewed and shared."
       >
         <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
           {stages.map((st, i) => (
@@ -493,7 +524,7 @@ function ScopeView({
             </div>
           ))}
           <p className="mt-1 text-xs text-ink-secondary">
-            Percentages are of profiles considered.
+            Hired as a percentage of the profiles considered.
           </p>
         </div>
       </Section>
@@ -1039,18 +1070,23 @@ export default function KpiPage() {
             </summary>
             <div className="flex flex-col gap-2 border-t border-line px-4 py-3 text-ink-secondary">
               <p>
-                <b className="text-ink">Companies worked on:</b> a candidate
-                sourced, called or interviewed that month, or a hire confirmed
-                that month. <b className="text-ink">PSM</b> = companies where
-                Gopichand or Hari Priya called or interviewed a candidate (or is
-                on a hire) that month — each company once. PSM and overall are
-                calculated separately; overall includes PSM&apos;s work.
+                <b className="text-ink">Companies worked on:</b> companies
+                where interviews were taken that month (by the interview date),
+                plus the companies of the month&apos;s hires.{" "}
+                <b className="text-ink">PSM</b> = those where Gopichand or Hari
+                Priya took an interview (or is on a hire) — each company once.
+                Test companies (Xyz, ZZ …) are left out.
               </p>
               <p>
                 <b className="text-ink">Placements</b> come from the Hires list.
                 A sheet changing to Hired adds the hire there automatically, in
                 the month it changed; dates can be corrected by hand. Selected
                 candidates aren&apos;t placements.
+              </p>
+              <p>
+                <b className="text-ink">Openings filled (KPI 2):</b> the
+                month&apos;s hires ÷ the openings of the positions they were
+                hired into (each position once).
               </p>
               <p>
                 <b className="text-ink">Positions</b> are the Main tab&apos;s
@@ -1067,9 +1103,15 @@ export default function KpiPage() {
                 are listed separately, not guessed.
               </p>
               <p>
-                <b className="text-ink">Funnel:</b> one candidate per company
-                process (mobile number, else name), each stage counted by its
-                own date.
+                <b className="text-ink">Profiles considered (KPI 4):</b> only
+                profiles shared with the company (&quot;Shared with the
+                company&quot; = Yes, or listed in the Company Sheet), one per
+                candidate per company, in the month it was shared. The share date
+                is the day the sync first saw it shared; for earlier profiles,
+                the date of its Company Sheet batch (batches are separated by a
+                blank row and dated by their latest tech interview). Without
+                either, the tech interview date. PSM = the ones Gopichand or
+                Hari Priya interviewed.
               </p>
               {r.quality.sheetHiredNotListed.length > 0 && (
                 <p className="text-warning">
