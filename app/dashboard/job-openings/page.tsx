@@ -78,9 +78,9 @@ export default function JobOpeningsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatTile label="Companies" value={totalCompanies} accent="accent" />
-        <StatTile label="Roles / JDs" value={totalRoles} accent="success" />
-        <StatTile label="Total openings" value={totalOpenings} accent="warning" />
+        <StatTile label="Companies" loading={loading} value={totalCompanies} accent="accent" />
+        <StatTile label="Roles / JDs" loading={loading} value={totalRoles} accent="success" />
+        <StatTile label="Total openings" loading={loading} value={totalOpenings} accent="warning" />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">

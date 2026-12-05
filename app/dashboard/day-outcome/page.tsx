@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingState } from "@/components/Loader";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { categorizeStatus, formatDateLabel, parseTimeToMinutes, toIsoDate } from "@/lib/format";
@@ -366,7 +367,7 @@ export default function DayOutcomePage() {
         <div className="flex flex-col gap-4">
           <h2 className="text-base font-medium text-ink">Interviewers</h2>
           {loading ? (
-            <div className="text-sm text-ink-muted">Loading…</div>
+            <LoadingState lines={4} />
           ) : interviewerGroups.length === 0 ? (
             <div className="text-sm text-ink-muted">
               No tech screenings {mode === "day" ? "on this day" : "in this range"}

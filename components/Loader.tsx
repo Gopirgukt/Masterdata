@@ -1,3 +1,5 @@
+import { SkeletonBlock } from "@/components/Skeleton";
+
 export function Loader({ size = 18, className = "" }: { size?: number; className?: string }) {
   return (
     <svg
@@ -15,11 +17,7 @@ export function Loader({ size = 18, className = "" }: { size?: number; className
   );
 }
 
-export function LoadingState({ label = "Loading..." }: { label?: string }) {
-  return (
-    <div className="flex items-center justify-center gap-2 py-8 text-sm text-ink-muted">
-      <Loader />
-      {label}
-    </div>
-  );
+/** Content loading: a skeleton shimmer shaped like text (see Skeleton.tsx). */
+export function LoadingState({ label = "Loading", lines = 5 }: { label?: string; lines?: number }) {
+  return <SkeletonBlock label={label} lines={lines} />;
 }

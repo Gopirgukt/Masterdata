@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingState } from "@/components/Loader";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import {
@@ -56,7 +57,7 @@ export default function TeamPage() {
       await load();
     });
 
-  if (meLoading) return <div className="text-sm text-ink-muted">Loading…</div>;
+  if (meLoading) return <LoadingState lines={3} />;
   if (!me || me.role !== "admin")
     return (
       <p className="text-sm text-ink-secondary">

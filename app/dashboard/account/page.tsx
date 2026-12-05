@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingState } from "@/components/Loader";
 import { useActionState } from "react";
 import Link from "next/link";
 import { changePasswordAction, type FormState } from "@/app/auth-actions";
@@ -12,7 +13,7 @@ export default function AccountPage() {
   const { me, loading } = useMe();
   const [state, action, pending] = useActionState<FormState, FormData>(changePasswordAction, {});
 
-  if (loading) return <div className="text-sm text-ink-muted">Loading…</div>;
+  if (loading) return <LoadingState lines={3} />;
   if (!me)
     return (
       <p className="text-sm text-ink-secondary">

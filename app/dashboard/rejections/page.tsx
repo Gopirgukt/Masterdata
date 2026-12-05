@@ -6,7 +6,7 @@ import { categorizeRejectionReason } from "@/lib/format";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { useSyncVersion } from "@/lib/useSyncVersion";
 import { BarChartCard } from "@/components/BarChartCard";
-import { LoadingState } from "@/components/Loader";
+import { SkeletonChart } from "@/components/Skeleton";
 import type { Candidate } from "@/lib/types";
 
 export default function RejectionAnalysisPage() {
@@ -37,7 +37,7 @@ export default function RejectionAnalysisPage() {
   return (
     <div className="flex flex-col gap-6">
       {loading ? (
-        <LoadingState />
+        <SkeletonChart />
       ) : data.length === 0 ? (
         <div className="text-sm text-ink-muted">No rejected candidates found.</div>
       ) : (

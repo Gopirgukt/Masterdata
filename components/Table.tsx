@@ -1,4 +1,4 @@
-import { Loader } from "@/components/Loader";
+import { SkeletonRows } from "@/components/Skeleton";
 
 export function Table({ children }: { children: React.ReactNode }) {
   return (
@@ -45,15 +45,7 @@ export function EmptyRow({ colSpan, label = "No results" }: { colSpan: number; l
   );
 }
 
-export function LoadingRow({ colSpan, label = "Loading..." }: { colSpan: number; label?: string }) {
-  return (
-    <tr>
-      <td colSpan={colSpan} className="px-4 py-10 text-center text-ink-muted text-sm">
-        <div className="flex items-center justify-center gap-2">
-          <Loader />
-          {label}
-        </div>
-      </td>
-    </tr>
-  );
+/** Loading: skeleton rows with a shimmer, one bar per column. */
+export function LoadingRow({ colSpan, rows = 6 }: { colSpan: number; rows?: number }) {
+  return <SkeletonRows colSpan={colSpan} rows={rows} />;
 }

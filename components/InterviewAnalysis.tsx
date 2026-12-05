@@ -290,12 +290,13 @@ export function InterviewAnalysis({
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatTile label="Tech completed" value={loading ? "…" : total.interactions.length} accent="accent" />
-        <StatTile label="Shared to company" value={loading ? "…" : total.shared.length} accent="warning" />
-        <StatTile label="Hired" value={loading ? "…" : total.hired.length} accent="success" />
+        <StatTile label="Tech completed" loading={loading} value={total.interactions.length} accent="accent" />
+        <StatTile label="Shared to company" loading={loading} value={total.shared.length} accent="warning" />
+        <StatTile label="Hired" loading={loading} value={total.hired.length} accent="success" />
         <StatTile
           label="Shared → hired"
-          value={loading ? "…" : pct(total.hired.length, total.shared.length)}
+          loading={loading}
+          value={pct(total.hired.length, total.shared.length)}
           accent="success"
         />
       </div>

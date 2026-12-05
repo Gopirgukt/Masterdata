@@ -99,6 +99,7 @@ export default function OverviewPage() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         <StatTile
           label="Candidates added"
+          loading={loading}
           value={candidatesAdded}
           accent="accent"
           active={statFilter === "all"}
@@ -106,6 +107,7 @@ export default function OverviewPage() {
         />
         <StatTile
           label="Tech screened"
+          loading={loading}
           value={techScreenedRows.length}
           accent="accent"
           active={statFilter === "techScreened"}
@@ -113,6 +115,7 @@ export default function OverviewPage() {
         />
         <StatTile
           label="Shared to company"
+          loading={loading}
           value={sharedRows.length}
           accent="accent"
           active={statFilter === "shared"}
@@ -120,6 +123,7 @@ export default function OverviewPage() {
         />
         <StatTile
           label="Hired"
+          loading={loading}
           value={hiredRows.length}
           accent="success"
           active={statFilter === "hired"}

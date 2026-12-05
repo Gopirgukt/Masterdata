@@ -349,15 +349,16 @@ function CompaniesInner() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatTile label="Shared to company" value={loading ? "…" : total.shared} accent="accent" />
+        <StatTile label="Shared to company" loading={loading} value={total.shared} accent="accent" />
         <StatTile
           label="Not marked in internal sheet"
-          value={loading ? "…" : total.notMarked}
+          loading={loading}
+          value={total.notMarked}
           accent="warning"
           onClick={total.notMarked ? () => drill({ companyId, notMarked: true }) : undefined}
         />
-        <StatTile label="Hired" value={loading ? "…" : total.hired} accent="success" />
-        <StatTile label="Shared → hired" value={loading ? "…" : pct(total.hired, total.shared)} accent="success" />
+        <StatTile label="Hired" loading={loading} value={total.hired} accent="success" />
+        <StatTile label="Shared → hired" loading={loading} value={pct(total.hired, total.shared)} accent="success" />
       </div>
 
       <p className="-mt-2 text-xs text-ink-secondary">

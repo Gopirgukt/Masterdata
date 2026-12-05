@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton, SkeletonRows } from "@/components/Skeleton";
 import {
   Fragment,
   useCallback,
@@ -603,6 +604,38 @@ function ShareBatches({
   );
 }
 
+/** First load: the page's shape (filters, four KPI cards, a table) shimmering. */
+function KpiSkeleton() {
+  return (
+    <div role="status" aria-label="Loading the KPIs" className="flex flex-col gap-6">
+      <div className="flex flex-wrap gap-2">
+        {["w-36", "w-40", "w-44", "w-40"].map((w, i) => (
+          <Skeleton key={i} className={`h-8 ${w}`} />
+        ))}
+      </div>
+      <Skeleton className="h-11 w-full rounded-lg" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="rounded-lg border border-line bg-surface p-4">
+            <Skeleton className="h-3 w-12" />
+            <Skeleton className="mt-2 h-4 w-36" />
+            <Skeleton className="mt-3 h-8 w-20" />
+            <Skeleton className="mt-2 h-3 w-[85%]" />
+          </div>
+        ))}
+      </div>
+      <div className="overflow-hidden rounded-lg border border-line bg-surface">
+        <table className="w-full">
+          <tbody>
+            <SkeletonRows colSpan={5} rows={5} />
+          </tbody>
+        </table>
+      </div>
+      <span className="sr-only">Loading…</span>
+    </div>
+  );
+}
+
 // ---- Hires list ----
 
 const HIRE_COLUMNS: { field: HireField; label: string; width: string }[] = [
@@ -1025,7 +1058,7 @@ export default function KpiPage() {
             </button>
           ))}
         </div>
-        {loading && <span className="text-sm text-ink-muted">Loading…</span>}
+        {loading && r && <Skeleton className="h-2 w-24 rounded-full" />}
       </div>
 
       {data && !data.ready && (
@@ -1037,6 +1070,7 @@ export default function KpiPage() {
         </p>
       )}
       {error && <p className="text-sm text-danger">{error}</p>}
+      {loading && !r && <KpiSkeleton />}
 
       {r && tab !== "hires" && (
         <>
